@@ -1,0 +1,129 @@
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local humanoidRoot = char:WaitForChild("HumanoidRootPart")
+local runService = game:GetService("RunService")
+local lighting = game:GetService("Lighting")
+local workspaceGravity = workspace.Gravity
+ 
+local inPocket = false
+local originalPos = nil
+ 
+--===== Create Tool Automatically =====--
+local tool = Instance.new("Tool")
+tool.Name = "Pocket Dimension"
+tool.RequiresHandle = false
+tool.Parent = player.Backpack
+ 
+--===== Lighting Setup =====--
+local normalTime = lighting.ClockTime
+ 
+--===== Create Pocket Baseplate =====--
+local function createPocketBaseplate()
+    local plate = Instance.new("Part")
+    plate.Size = Vector3.new(512, 1, 512)
+    plate.Position = Vector3.new(100000, 10, 100000)
+    plate.Anchored = true
+    plate.Color = Color3.fromRGB(10, 10, 50)
+    plate.Name = "PocketPlate"
+    plate.Parent = workspace
+    return plate
+end
+ 
+local pocketPlate = workspace:FindFirstChild("PocketPlate") or createPocketBaseplate()
+ 
+--===== Pocket Music =====--
+local pocketMusic = Instance.new("Sound")
+pocketMusic.SoundId = "rbxassetid://114376757380093"
+pocketMusic.Looped = true
+pocketMusic.Volume = 1
+pocketMusic.Parent = workspace
+pocketMusic:Stop()
+ 
+--===== Floating Cube Folder =====--
+local floatingCubesFolder = Instance.new("Folder")
+floatingCubesFolder.Name = "PocketFloatingCubes"
+floatingCubesFolder.Parent = workspace
+ 
+--===== Spawn + Shrink Cube =====--
+local function spawnFloatingCube()
+    if not inPocket then return end
+ 
+    -- FULL POCKET DIMENSION RADIUS
+    local halfSize = 512 / 2  
+    local cube = Instance.new("Part")
+    cube.Size = Vector3.new(4, 4, 4)
+    cube.Anchored = true
+    cube.CanCollide = false
+    cube.Material = Enum.Material.Neon
+    cube.Color = Color3.fromRGB(
+        math.random(0,255),
+        math.random(0,255),
+        math.random(0,255)
+    )
+ 
+    cube.Position = pocketPlate.Position + Vector3.new(
+        math.random(-halfSize, halfSize),
+        math.random(10, 50), 
+        math.random(-halfSize, halfSize)
+    )
+ 
+    cube.Parent = floatingCubesFolder
+ 
+    -- shrink + vanish in 2 seconds
+    task.spawn(function()
+        local shrinkTime = 2
+        local startSize = cube.Size
+        local start = tick()
+ 
+        while cube.Parent and tick() - start < shrinkTime do
+            local p = (tick() - start) / shrinkTime
+            cube.Size = startSize * (1 - p)
+            task.wait()
+        end
+ 
+        if cube then
+            cube:Destroy()
+        end
+    end)
+end
+ 
+-- spawn way faster
+task.spawn(function()
+    while true do
+        task.wait(0.3)
+        if inPocket then
+            spawnFloatingCube()
+        end
+    end
+end)
+ 
+--===== Teleport Logic =====--
+tool.Activated:Connect(function()
+    if not inPocket then
+        originalPos = humanoidRoot.CFrame
+        humanoidRoot.CFrame = pocketPlate.CFrame + Vector3.new(0, 5, 0)
+        inPocket = true
+ 
+        normalTime = lighting.ClockTime
+        lighting.ClockTime = 0
+ 
+        workspaceGravity = workspace.Gravity
+        workspace.Gravity = 30
+ 
+        pocketMusic:Play()
+ 
+    else
+        if originalPos then
+            humanoidRoot.CFrame = originalPos
+        end
+        inPocket = false
+ 
+        lighting.ClockTime = normalTime
+        workspace.Gravity = workspaceGravity
+        pocketMusic:Stop()
+ 
+        for _, v in ipairs(floatingCubesFolder:GetChildren()) do
+            v:Destroy()
+        end
+    end
+end)
